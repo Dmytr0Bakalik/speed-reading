@@ -200,13 +200,21 @@ input[type=range]{width:100%;accent-color:var(--pri);cursor:pointer;height:4px;m
 <div id="s-karaoke" class="screen">
   <div class="gh"><button class="bk" onclick="KAR.close()">←</button><span class="ght" id="kar-title">Book</span><span class="badge" id="kar-badge">250 WPM</span><button id="kar-hl-btn" class="ib" style="width:30px;height:30px;font-size:16px;margin-left:4px" onclick="KAR.toggleHl()">🖊</button></div>
   <div id="karaoke-text"></div>
-  <div class="rsvp-footer">
-    <div class="page-info" id="kar-page">Сторінка 1 / 1</div>
-    <div class="ctrl-label-row"><span class="ctrl-lbl" id="lb-speed2">Швидкість</span><div class="adj-row"><button class="adj-btn" onclick="KAR.adjWpm(-50)">−</button><span class="adj-val"><strong id="kar-wpm-lbl">250</strong> WPM</span><button class="adj-btn" onclick="KAR.adjWpm(50)">+</button></div></div>
-    <input type="range" id="kar-wpm" min="60" max="2000" step="10" value="250">
-    <div class="ctrl-label-row" style="margin-top:6px"><span class="ctrl-lbl" id="lb-words2">Слів за раз</span><div class="adj-row"><button class="adj-btn" onclick="KAR.adjChunk(-1)">−</button><span class="adj-val"><strong id="kar-chunk-lbl">1</strong></span><button class="adj-btn" onclick="KAR.adjChunk(1)">+</button></div></div>
-    <input type="range" id="kar-chunk" min="1" max="10" step="1" value="1">
-    <div class="ctrl-row"><button class="ib" onclick="KAR.reset()">⏮</button><button class="pb" id="kar-play" onclick="KAR.togglePlay()">▶</button></div>
+  <div class="rsvp-footer" id="kar-footer">
+    <!-- Always visible: toggle + page + controls -->
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+      <button id="kar-fold" onclick="KAR.toggleFold()" style="background:none;border:none;color:var(--soft);font-size:22px;cursor:pointer;padding:0 4px;line-height:1;flex-shrink:0" title="Згорнути">⌄</button>
+      <div class="page-info" id="kar-page" style="margin:0;flex:1;text-align:left;font-size:12px">Сторінка 1 / 1</div>
+      <button class="ib" onclick="KAR.reset()" style="width:36px;height:36px;font-size:16px">⏮</button>
+      <button class="pb" id="kar-play" onclick="KAR.togglePlay()" style="width:46px;height:46px;font-size:20px">▶</button>
+    </div>
+    <!-- Collapsible controls -->
+    <div id="kar-ctrls">
+      <div class="ctrl-label-row"><span class="ctrl-lbl" id="lb-speed2">Швидкість</span><div class="adj-row"><button class="adj-btn" onclick="KAR.adjWpm(-50)">−</button><span class="adj-val"><strong id="kar-wpm-lbl">250</strong> WPM</span><button class="adj-btn" onclick="KAR.adjWpm(50)">+</button></div></div>
+      <input type="range" id="kar-wpm" min="60" max="2000" step="10" value="250">
+      <div class="ctrl-label-row" style="margin-top:4px"><span class="ctrl-lbl" id="lb-words2">Слів за раз</span><div class="adj-row"><button class="adj-btn" onclick="KAR.adjChunk(-1)">−</button><span class="adj-val"><strong id="kar-chunk-lbl">1</strong></span><button class="adj-btn" onclick="KAR.adjChunk(1)">+</button></div></div>
+      <input type="range" id="kar-chunk" min="1" max="10" step="1" value="1">
+    </div>
   </div>
 </div>
 
@@ -396,7 +404,7 @@ const RSVP={words:[],idx:0,playing:false,timer:null,wpm:300,chunk:1,
   stop(){this.playing=false;document.getElementById('rsvp-play').textContent='▶';clearInterval(this.timer);},
   togglePlay(){if(this.playing)this.stop();else this.start();},
   jump(n){this.idx=Math.max(0,Math.min(this.idx+n*this.chunk,this.words.length-1));this.render();},
-  setWpm(v){this.wpm=Math.max(60,Math.min(2000,v));document.getElementById('rsvp-wpm').value=this.wpm;document.getElementById('rsvp-wpm-lbl').textContent=this.wpm;if(this.playing){this.stop();this.start();}},
+  setWpm(v){this.wpm=Math.max(60,Math.min(2000,v));document.getElementById('rsvp-wpm').value=this.wpm;document.getElementById('rsvp-wpm-lbl').textContent=this.wpm;if(this.playing){clearInterval(this.timer);this.timer=setInterval(()=>{if(this.idx+this.chunk>=this.words.length){this.stop();return;}this.idx+=this.chunk;this.render();},Math.round(60000/this.wpm));}},
   adjWpm(d){this.setWpm(this.wpm+d);},setChunk(v){this.chunk=Math.max(1,Math.min(5,v));document.getElementById('rsvp-chunk').value=this.chunk;document.getElementById('rsvp-chunk-lbl').textContent=this.chunk;this.render();},adjChunk(d){this.setChunk(this.chunk+d);},
   close(){this.stop();nav('rsvp-lib');}
 };
@@ -405,7 +413,7 @@ document.getElementById('rsvp-chunk').addEventListener('input',e=>RSVP.setChunk(
 
 // ── KARAOKE ───────────────────────────────────────────────────────────────────
 const WPP=250;
-const KAR={words:[],idx:0,playing:false,timer:null,wpm:250,chunk:1,bookTitle:'',hlMode:false,hlS:-1,hlE:-1,
+const KAR={words:[],idx:0,playing:false,timer:null,wpm:250,chunk:1,bookTitle:'',hlMode:false,hlS:-1,hlE:-1,footerOpen:true,
   open(b){document.getElementById('kar-title').textContent=b.title;this.bookTitle=b.title;this.wpm=250;this.chunk=1;this.idx=0;this.playing=false;this.hlMode=false;this.hlS=-1;this.hlE=-1;['kar-wpm','kar-chunk'].forEach((id,i)=>document.getElementById(id).value=i?1:250);['kar-wpm-lbl','kar-chunk-lbl'].forEach((id,i)=>document.getElementById(id).textContent=i?1:250);document.getElementById('kar-play').textContent='▶';document.getElementById('kar-badge').textContent='250 WPM';document.getElementById('kar-hl-btn').textContent='🖊';document.getElementById('hl-bar').style.display='none';this.build(b.content||'');nav('karaoke');},
   build(text){
     const ct=document.getElementById('karaoke-text');ct.innerHTML='';this.words=[];
@@ -428,9 +436,10 @@ const KAR={words:[],idx:0,playing:false,timer:null,wpm:250,chunk:1,bookTitle:'',
   start(){if(!this.words.length)return;this.playing=true;document.getElementById('kar-play').textContent='⏸';clearInterval(this.timer);this.timer=setInterval(()=>this.advance(),Math.round(60000/this.wpm));},
   stop(){this.playing=false;document.getElementById('kar-play').textContent='▶';clearInterval(this.timer);},
   togglePlay(){if(this.playing)this.stop();else this.start();},reset(){this.stop();this.jumpTo(0);},
-  setWpm(v){this.wpm=Math.max(60,Math.min(2000,v));document.getElementById('kar-wpm').value=this.wpm;document.getElementById('kar-wpm-lbl').textContent=this.wpm;document.getElementById('kar-badge').textContent=this.wpm+' WPM';if(this.playing){this.stop();this.start();}},adjWpm(d){this.setWpm(this.wpm+d);},
+  setWpm(v){this.wpm=Math.max(60,Math.min(2000,v));document.getElementById('kar-wpm').value=this.wpm;document.getElementById('kar-wpm-lbl').textContent=this.wpm;document.getElementById('kar-badge').textContent=this.wpm+' WPM';if(this.playing){clearInterval(this.timer);this.timer=setInterval(()=>this.advance(),Math.round(60000/this.wpm));}},adjWpm(d){this.setWpm(this.wpm+d);},
   setChunk(v){this.chunk=Math.max(1,Math.min(10,v));document.getElementById('kar-chunk').value=this.chunk;document.getElementById('kar-chunk-lbl').textContent=this.chunk;},adjChunk(d){this.setChunk(this.chunk+d);},
-  close(){this.stop();this.cancelHl();nav('karaoke-lib');}
+  toggleFold(){this.footerOpen=!this.footerOpen;const c=document.getElementById('kar-ctrls');const b=document.getElementById('kar-fold');if(c){c.style.display=this.footerOpen?'':'none';}if(b)b.textContent=this.footerOpen?'⋄':'⋃';},
+  close(){this.stop();this.cancelHl();this.footerOpen=true;const c=document.getElementById('kar-ctrls');if(c)c.style.display='';const b=document.getElementById('kar-fold');if(b)b.textContent='⋄';nav('karaoke-lib');}
 };
 document.getElementById('kar-wpm').addEventListener('input',e=>KAR.setWpm(+e.target.value));
 document.getElementById('kar-chunk').addEventListener('input',e=>KAR.setChunk(+e.target.value));
